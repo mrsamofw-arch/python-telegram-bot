@@ -1,0 +1,159 @@
+from telegram import Update
+from telegram.ext import (
+    ApplicationBuilder,
+    ContextTypes,
+    MessageHandler,
+    CommandHandler,
+    filters
+)
+
+# REPLACE WITH YOUR BOT TOKEN
+BOT_TOKEN = "8969075467:AAGjqEh_3s3z4iKKKlgD_5trKRg4AlY-4pc"
+
+# GLOBAL VARIABLES
+deposits = []
+fee_rate = 10
+exchange_rate = 62
+
+
+# START COMMAND
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "✅ Deposit Calculator Bot Online\n\n"
+        "Commands:\n"
+        "/calculate - Show calculation\n"
+        "/total - Show total only\n"
+        "/clear - Clear all records\n"
+        "/reset - Clear all records\n\n"
+        "Examples:\n"
+        "+1000 = Add deposit\n"
+        "-500 = Deduct amount"
+    )
+
+
+# AUTO ADD / MINUS
+async def auto_add(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    global deposits
+
+    text = update.message.text.strip()
+
+    try:
+        # ADD AMOUNT
+        if text.startswith("+"):
+            amount = float(text.replace("+", ""))
+            deposits.append(amount)
+            action = f"✅ Added: {amount:.2f}"
+
+        # DEDUCT AMOUNT
+        elif text.startswith("-"):
+            amount = float(text.replace("-", ""))
+            deposits.append(-amount)
+            action = f"➖ Deducted: {amount:.2f}"
+
+        else:
+            return
+
+        total = sum(deposits)
+        after_fee = total * (1 - fee_rate / 100)
+        usdt = after_fee / exchange_rate
+
+        result = f"{action}\n\n"
+        result += f"Deposit Records ({len(deposits)} entries):\n\n"
+
+        for i, d in enumerate(deposits, start=1):
+            result += f"{i}. {d:.2f}\n"
+
+        result += (
+            f"\n"
+            f"Total Deposit: {total:.2f}\n"
+            f"Fee Rate: {fee_rate}%\n"
+            f"Exchange Rate: {exchange_rate}\n\n"
+            f"Amount to Release: {after_fee:.2f} | {usdt:.2f} U\n"
+            f"Pending Release: {after_fee:.2f} | {usdt:.2f} U"
+        )
+
+        await update.message.reply_text(result)
+
+    except ValueError:
+        await update.message.reply_text(
+            "❌ Invalid amount.\n\n"
+            "Examples:\n"
+            "+1000\n"
+            "-500"
+        )
+
+
+# CALCULATE COMMAND
+async def calculate(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    total = sum(deposits)
+    after_fee = total * (1 - fee_rate / 100)
+    usdt = after_fee / exchange_rate
+
+    result = f"Deposit Records ({len(deposits)} entries):\n\n"
+
+    for i, d in enumerate(deposits, start=1):
+        result += f"{i}. {d:.2f}\n"
+
+    result += (
+        f"\n"
+        f"Total Deposit: {total:.2f}\n"
+        f"Fee Rate: {fee_rate}%\n"
+        f"Exchange Rate: {exchange_rate}\n\n"
+        f"Amount to Release: {after_fee:.2f} | {usdt:.2f} U\n"
+        f"Pending Release: {after_fee:.2f} | {usdt:.2f} U"
+    )
+
+    await update.message.reply_text(result)
+
+
+# TOTAL COMMAND
+async def total(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    total_amount = sum(deposits)
+
+    await update.message.reply_text(
+        f"💰 Current Total Deposit: {total_amount:.2f}"
+    )
+
+
+# CLEAR COMMAND
+async def clear(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    global deposits
+
+    deposits = []
+
+    await update.message.reply_text(
+        "🗑️ All deposit records have been cleared."
+    )
+
+
+# RESET COMMAND
+async def reset(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    global deposits
+
+    deposits = []
+
+    await update.message.reply_text(
+        "✅ All deposit records have been reset."
+    )
+
+
+# MAIN
+app = ApplicationBuilder().token(BOT_TOKEN).build()
+
+# COMMANDS
+app.add_handler(CommandHandler("start", start))
+app.add_handler(CommandHandler("calculate", calculate))
+app.add_handler(CommandHandler("total", total))
+app.add_handler(CommandHandler("clear", clear))
+app.add_handler(CommandHandler("reset", reset))
+
+# AUTO DETECT +NUMBER OR -NUMBER
+app.add_handler(
+    MessageHandler(
+        filters.TEXT & ~filters.COMMAND,
+        auto_add
+    )
+)
+
+print("✅ Bot running...")
+app.run_polling()
